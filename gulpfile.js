@@ -4,10 +4,9 @@
 const autoprefixer = require("gulp-autoprefixer");
 const browsersync = require("browser-sync").create();
 const cleanCSS = require("gulp-clean-css");
-const del = require("del");
+const { rm } = require("node:fs/promises");
 const gulp = require("gulp");
 const header = require("gulp-header");
-const merge = require("merge-stream");
 const plumber = require("gulp-plumber");
 const rename = require("gulp-rename");
 const sass = require("gulp-sass")(require("sass"));
@@ -44,30 +43,32 @@ function browserSyncReload(done) {
 
 // Clean vendor
 function clean() {
-  return del(["./vendor/"]);
+  return rm("./vendor/", { recursive: true, force: true });
+}
+
+function copyFiles(source, destination) {
+  return new Promise((resolve, reject) => {
+    const input = gulp.src(source);
+    const output = gulp.dest(destination);
+    input.once("error", reject);
+    output.once("error", reject);
+    output.once("finish", resolve);
+    input.pipe(output);
+  });
 }
 
 // Bring third party dependencies from node_modules into vendor directory
 function modules() {
-  // Bootstrap
-  var bootstrap = gulp.src('./node_modules/bootstrap/dist/**/*')
-    .pipe(gulp.dest('./vendor/bootstrap'));
-  // Font Awesome CSS
-  var fontAwesomeCSS = gulp.src('./node_modules/@fortawesome/fontawesome-free/css/**/*')
-    .pipe(gulp.dest('./vendor/fontawesome-free/css'));
-  // Font Awesome Webfonts
-  var fontAwesomeWebfonts = gulp.src('./node_modules/@fortawesome/fontawesome-free/webfonts/**/*')
-    .pipe(gulp.dest('./vendor/fontawesome-free/webfonts'));
-  // jQuery Easing
-  var jqueryEasing = gulp.src('./node_modules/jquery.easing/*.js')
-    .pipe(gulp.dest('./vendor/jquery-easing'));
-  // jQuery
-  var jquery = gulp.src([
+  return Promise.all([
+    copyFiles('./node_modules/bootstrap/dist/**/*', './vendor/bootstrap'),
+    copyFiles('./node_modules/@fortawesome/fontawesome-free/css/**/*', './vendor/fontawesome-free/css'),
+    copyFiles('./node_modules/@fortawesome/fontawesome-free/webfonts/**/*', './vendor/fontawesome-free/webfonts'),
+    copyFiles('./node_modules/jquery.easing/*.js', './vendor/jquery-easing'),
+    copyFiles([
       './node_modules/jquery/dist/*',
       '!./node_modules/jquery/dist/core.js'
-    ])
-    .pipe(gulp.dest('./vendor/jquery'));
-  return merge(bootstrap, fontAwesomeCSS, fontAwesomeWebfonts, jquery, jqueryEasing);
+    ], './vendor/jquery')
+  ]);
 }
 
 // CSS task
